@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>143 — A Rose Made of Words</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06020e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Segoe UI", "Helvetica Neue", "Noto Sans", sans-serif;
+  }
+
+  #stage {
+    position: relative;
+    height: 100vh;
+    width: calc(100vh * 9 / 16);
+    max-width: 100vw;
+    max-height: calc(100vw * 16 / 9);
+    overflow: hidden;
+    background: #0a0318;
+    box-shadow: 0 0 80px rgba(168, 85, 247, 0.22), 0 0 180px rgba(255, 110, 180, 0.12);
+    cursor: pointer;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #pov-caption {
+    position: absolute;
+    top: 5.5%;
+    left: 6%;
+    right: 6%;
+    text-align: center;
+    color: rgba(255, 240, 252, 0.96);
+    font-size: clamp(13px, 2.2vh, 21px);
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    text-shadow:
+      0 0 12px rgba(255, 145, 210, 0.85),
+      0 0 28px rgba(176, 110, 255, 0.65),
+      0 2px 6px rgba(8, 2, 20, 0.9);
+    pointer-events: none;
+    user-select: none;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+</style>
+</head>
+<body>
+<div id="stage" title="Click to pause / resume">
+  <canvas id="scene"></canvas>
+  <div id="pov-caption">POV: I coded you a rose that says "I love you" in 143 languages</div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // =========================================================================
+  // 143 UNIQUE LANGUAGES — "I love you" in native scripts (no repeats)
+  // =========================================================================
+  const LANGUAGES = [
+    // 1–10
+    { lang: "English", text: "I love you" },
+    { lang: "Spanish", text: "Te amo" },
+    { lang: "French", text: "Je t'aime" },
+    { lang: "Italian", text: "Ti amo" },
+    { lang: "Portuguese", text: "Eu te amo" },
+    { lang: "German", text: "Ich liebe dich" },
+    { lang: "Dutch", text: "Ik hou van jou" },
+    { lang: "Catalan", text: "T'estimo" },
+    { lang: "Galician", text: "Quérote" },
+    { lang: "Basque", text: "Maite zaitut" },
+
+    // 11–20
+    { lang: "Swedish", text: "Jag älskar dig" },
+    { lang: "Norwegian", text: "Jeg elsker deg" },
+    { lang: "Danish", text: "Jeg elsker dig" },
+    { lang: "Icelandic", text: "Ég elska þig" },
+    { lang: "Faroese", text: "Eg elski teg" },
+    { lang: "Finnish", text: "Minä rakastan sinua" },
+    { lang: "Estonian", text: "Ma armastan sind" },
+    { lang: "Irish", text: "Tá grá agam duit" },
+    { lang: "Scottish Gaelic", text: "Tha gaol agam ort" },
+    { lang: "Welsh", text: "Rwy'n dy garu di" },
+
+    // 21–30
+    { lang: "Breton", text: "Da garout a ran" },
+    { lang: "Cornish", text: "My a'th kar" },
+    { lang: "Luxembourgish", text: "Ech hunn dech gär" },
+    { lang: "Frisian", text: "Ik hâld fan dy" },
+    { lang: "Corsican", text: "Ti tengu caru" },
+    { lang: "Occitan", text: "T'aimi" },
+    { lang: "Romansh", text: "Jau ta vegl bain" },
+    { lang: "Latin", text: "Ego te amo" },
+    { lang: "Romanian", text: "Te iubesc" },
+    { lang: "Maltese", text: "Inħobbok" },
+
+    // 31–40
+    { lang: "Polish", text: "Kocham cię" },
+    { lang: "Czech", text: "Miluji tě" },
+    { lang: "Slovak", text: "Ľúbim ťa" },
+    { lang: "Hungarian", text: "Szeretlek" },
+    { lang: "Slovenian", text: "Ljubim te" },
+    { lang: "Croatian", text: "Volim te" },
+    { lang: "Papiamento", text: "Mi ta stima bo" },
+    { lang: "Serbian", text: "Волим те" },
+    { lang: "Bulgarian", text: "Обичам те" },
+    { lang: "Macedonian", text: "Те сакам" },
+
+    // 41–50
+    { lang: "Russian", text: "Я тебя люблю" },
+    { lang: "Ukrainian", text: "Я тебе кохаю" },
+    { lang: "Belarusian", text: "Я цябе кахаю" },
+    { lang: "Lithuanian", text: "Aš tave myliu" },
+    { lang: "Latvian", text: "Es tevi mīlu" },
+    { lang: "Greek", text: "Σ' αγαπώ" },
+    { lang: "Albanian", text: "Të dua" },
+    { lang: "Georgian", text: "მიყვარხარ" },
+    { lang: "Armenian", text: "Ես քեզ սիրում եմ" },
+    { lang: "Azerbaijani", text: "Mən səni sevirəm" },
+
+    // 51–60
+    { lang: "Turkish", text: "Seni seviyorum" },
+    { lang: "Kazakh", text: "Мен сені жақсы көремін" },
+    { lang: "Kyrgyz", text: "Мен сени сүйөм" },
+    { lang: "Uzbek", text: "Men seni sevaman" },
+    { lang: "Turkmen", text: "Men seni söýýärin" },
+    { lang: "Tatar", text: "Мин сине яратам" },
+    { lang: "Bashkir", text: "Мин һине яратам" },
+    { lang: "Chuvash", text: "Эпĕ сана юрататăп" },
+    { lang: "Mongolian", text: "Би чамд хайртай" },
+    { lang: "Tajik", text: "Ман туро дӯст медорам" },
+
+    // 61–70
+    { lang: "Arabic", text: "أحبك" },
+    { lang: "Persian", text: "دوستت دارم" },
+    { lang: "Hebrew", text: "אני אוהב אותך" },
+    { lang: "Yiddish", text: "איך האָב דיך ליב" },
+    { lang: "Nahuatl", text: "Nimitztlazohtla" },
+    { lang: "Kurdish", text: "خۆشم دەوێیت" },
+    { lang: "Pashto", text: "زه تا سره مینه لرم" },
+    { lang: "Uyghur", text: "مەن سىزنى ياخشى كۆرىمەن" },
+    { lang: "Somali", text: "Waan ku jeclahay" },
+    { lang: "Amharic", text: "እወድሻለሁ" },
+
+    // 71–80
+    { lang: "Hindi", text: "मैं तुमसे प्यार करता हूँ" },
+    { lang: "Urdu", text: "میں تم سے پیار کرتا ہوں" },
+    { lang: "Bengali", text: "আমি তোমাকে ভালোবাসি" },
+    { lang: "Punjabi", text: "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ" },
+    { lang: "Marathi", text: "माझं तुझ्यावर प्रेम आहे" },
+    { lang: "Gujarati", text: "હું તને પ્રેમ કરું છું" },
+    { lang: "Tamil", text: "நான் உன்னை காதலிக்கிறேன்" },
+    { lang: "Telugu", text: "నేను నిన్ను ప్రేమిస్తున్నాను" },
+    { lang: "Kannada", text: "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ" },
+    { lang: "Malayalam", text: "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു" },
+
+    // 81–90
+    { lang: "Odia", text: "ମୁଁ ତୁମକୁ ଭଲପାଏ" },
+    { lang: "Assamese", text: "মই তোমাক ভাল পাওঁ" },
+    { lang: "Nepali", text: "म तिमीलाई माया गर्छु" },
+    { lang: "Sanskrit", text: "अहं त्वां स्निह्यामि" },
+    { lang: "Sinhala", text: "මම ඔයාට ආදරෙයි" },
+    { lang: "Dhivehi", text: "އަހަރެން ތިބާދެކެ ލޯބިވަން" },
+    { lang: "Sindhi", text: "مان توسان پيار ڪريان ٿو" },
+    { lang: "Konkani", text: "हांव तुजेर मोग करतां" },
+    { lang: "Maithili", text: "हम अहाँ सँ प्रेम करैत छी" },
+    { lang: "Bhojpuri", text: "हम तोहरा से प्यार करीले" },
+
+    // 91–100
+    { lang: "Mandarin Chinese", text: "我爱你" },
+    { lang: "Cantonese", text: "我愛你" },
+    { lang: "Japanese", text: "愛してる" },
+    { lang: "Korean", text: "사랑해" },
+    { lang: "Tibetan", text: "ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད" },
+    { lang: "Vietnamese", text: "Anh yêu em" },
+    { lang: "Thai", text: "ฉันรักคุณ" },
+    { lang: "Lao", text: "ຂ້ອຍຮັກເຈົ້າ" },
+    { lang: "Burmese", text: "ချစ်တယ်" },
+    { lang: "Khmer", text: "ខ្ញុំស្រឡាញ់អ្នក" },
+
+    // 101–110
+    { lang: "Indonesian", text: "Aku cinta kamu" },
+    { lang: "Malay", text: "Saya cinta padamu" },
+    { lang: "Javanese", text: "Aku tresna sampeyan" },
+    { lang: "Sundanese", text: "Abdi bogoh ka anjeun" },
+    { lang: "Tagalog", text: "Mahal kita" },
+    { lang: "Cebuano", text: "Gihigugma ko ikaw" },
+    { lang: "Ilocano", text: "Ay-ayaten ka" },
+    { lang: "Hiligaynon", text: "Palangga ta ikaw" },
+    { lang: "Hmong", text: "Kuv hlub koj" },
+    { lang: "Tetum", text: "Ha'u hadomi ó" },
+
+    // 111–120
+    { lang: "Hawaiian", text: "Aloha au iā ʻoe" },
+    { lang: "Māori", text: "Kei te aroha au ki a koe" },
+    { lang: "Samoan", text: "Ou te alofa ia te oe" },
+    { lang: "Tongan", text: "ʻOku ou ʻofa atu" },
+    { lang: "Tahitian", text: "Ua here au ia oe" },
+    { lang: "Fijian", text: "Au domoni iko" },
+    { lang: "Chamorro", text: "Hu guaiya hao" },
+    { lang: "Tok Pisin", text: "Mi laikim yu" },
+    { lang: "Bislama", text: "Mi lavem yu" },
+    { lang: "Malagasy", text: "Tiako ianao" },
+
+    // 121–130
+    { lang: "Swahili", text: "Nakupenda" },
+    { lang: "Zulu", text: "Ngiyakuthanda" },
+    { lang: "Xhosa", text: "Ndiyakuthanda" },
+    { lang: "Afrikaans", text: "Ek is lief vir jou" },
+    { lang: "Yoruba", text: "Mo nifẹ rẹ" },
+    { lang: "Igbo", text: "A hụrụ m gị n'anya" },
+    { lang: "Hausa", text: "Ina son ku" },
+    { lang: "Shona", text: "Ndinokuda" },
+    { lang: "Chichewa", text: "Ndimakukonda" },
+    { lang: "Kinyarwanda", text: "Ndagukunda" },
+
+    // 131–140
+    { lang: "Luganda", text: "Nkwagala" },
+    { lang: "Tigrinya", text: "የፍቅረካ እየ" },
+    { lang: "Oromo", text: "Sin jaalladha" },
+    { lang: "Wolof", text: "Dama la bëgg" },
+    { lang: "Lingala", text: "Nalingi yo" },
+    { lang: "Twi", text: "Me dɔ wo" },
+    { lang: "Sesotho", text: "Ke a u rata" },
+    { lang: "Tswana", text: "Ke a go rata" },
+    { lang: "Navajo", text: "Ayóó ánííníshní" },
+    { lang: "Cherokee", text: "ᎬᎨᏳᎢ" },
+
+    // 141–143
+    { lang: "Quechua", text: "Kuyayki" },
+    { lang: "Guarani", text: "Rohayhu" },
+    { lang: "Haitian Creole", text: "Mwen renmen ou" }
+  ];
+
+  // Guarantee exact count & uniqueness
+  if (LANGUAGES.length !== 143 || new Set(LANGUAGES.map(l => l.lang)).size !== 143) {
+    console.error("Language count verification failed:", LANGUAGES.length);
+  }
+
+  // Curated diverse showcase languages for the close-up hero petal
+  const HERO_LANG_INDICES = [
+    0,  // English: I love you
+    2,  // French: Je t'aime
+    90, // Mandarin: 我爱你
+    92, // Japanese: 愛してる
+    93, // Korean: 사랑해
+    60, // Arabic: أحبك
+    70, // Hindi: मैं तुमसे प्यार करता हूँ
+    40, // Russian: Я тебя люблю
+    45, // Greek: Σ' αγαπώ
+    1,  // Spanish: Te amo
+    96, // Thai: ฉันรักคุณ
+    47, // Georgian: მიყვარხარ
+    62, // Hebrew: אני אוהב אותך
+    76, // Tamil: நான் உன்னை காதலிக்கிறேன்
+    3,  // Italian: Ti amo
+    72  // Bengali: আমি তোমাকে ভালোবাসি
+  ];
+
+  // =========================================================================
+  // CANVAS & RENDERING SETUP
+  // =========================================================================
+  const stage = document.getElementById("stage");
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const captionEl = document.getElementById("pov-caption");
+
+  // Offscreen low-res canvas for fast dreamcore bloom glow
+  const glowCanvas = document.createElement("canvas");
+  const glowCtx = glowCanvas.getContext("2d");
+  const GLOW_SCALE = 0.28;
+
+  // Comprehensive system font stack for full Unicode script coverage
+  const FONT_STACK =
+    '"Segoe UI", "Helvetica Neue", "Noto Sans", "Nirmala UI", ' +
+    '"PingFang SC", "Microsoft YaHei", "Hiragino Sans", "Meiryo", ' +
+    '"Malgun Gothic", "Leelawadee UI", "Gadugi", "Ebrima", ' +
+    '"MV Boli", "Sylfaen", "Tahoma", sans-serif';
+
+  let W = 540;
+  let H = 960;
+  let dpr = 1;
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = rect.width;
+    H = rect.height;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    glowCanvas.width = Math.max(1, Math.round(W * GLOW_SCALE));
+    glowCanvas.height = Math.max(1, Math.round(H * GLOW_SCALE));
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // =========================================================================
+  // MATH & EASING HELPERS
+  // =========================================================================
+  const TAU = Math.PI * 2;
+  const GOLDEN_ANGLE = 2.399963229728653;
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function easeInOutCubic(t) {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function easeOutQuint(t) {
+    t = clamp(t, 0, 1);
+    return 1 - Math.pow(1 - t, 5);
+  }
+
+  function easeInOutQuint(t) {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
+  }
+
+  // Deterministic PRNG for consistent layout across reloads
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rand = mulberry32(1432026);
+
+  // =========================================================================
+  // TWINKLING DREAMCORE NIGHT SKY STARS
+  // =========================================================================
+  const STARS = [];
+  for (let i = 0; i < 115; i++) {
+    const huePick = rand();
+    let color = "255, 245, 255";
+    if (huePick < 0.28) color = "255, 195, 235";
+    else if (huePick < 0.52) color = "205, 185, 255";
+    else if (huePick < 0.68) color = "185, 255, 235";
+    STARS.push({
+      x: rand(),
+      y: rand(),
+      size: 0.7 + rand() * 1.9,
+      phase: rand() * TAU,
+      speed: 0.9 + rand() * 2.2,
+      baseAlpha: 0.2 + rand() * 0.65,
+      color,
+      sparkle: rand() > 0.55
+    });
+  }
+
+  // =========================================================================
+  // 3D ROSE GEOMETRY — 30 PETALS, CURVED STEM, 2 LEAVES (ALL WORDS)
+  // =========================================================================
+  const NUM_PETALS = 30;
+  const HERO_PETAL_INDEX = 23; // Lush outer-mid petal ideal for unobstructed close-up
+
+  // Compute 3D position on a rose petal surface (u in [-1, 1], v in [0, 1])
+  function evalPetalPoint(pIdx, u, v, petalBloom) {
+    const tLayer = pIdx / (NUM_PETALS - 1);
+    const azimuth = pIdx * GOLDEN_ANGLE;
+
+    const baseR = 4 + tLayer * 22;
+    const baseY = 18 - tLayer * 24;
+    const width = 26 + tLayer * 54;
+    const height = 46 + tLayer * 50;
+
+    // Smooth rounded petal silhouette (no heart notch)
+    const wProfile = Math.sin(Math.pow(v, 0.72) * Math.PI * 0.92 + 0.08) * Math.pow(Math.max(0.02, v), 0.25);
+
+    const lx = u * (width * 0.5) * wProfile;
+    let ly = v * height;
+
+    // Gentle inward cup around the rose axis
+    const cup = (1 - u * u) * (11 + tLayer * 14) * (1 - 0.32 * petalBloom);
+
+    // Classic outward-rolled petal tip as it opens
+    const tipT = Math.max(0, (v - 0.54) / 0.46);
+    const lipCurl = Math.pow(tipT, 2.1) * (15 + tLayer * 16) * (0.2 + 0.8 * petalBloom);
+    const lz = cup + lipCurl;
+    ly -= lipCurl * 0.22;
+
+    // Tilt petal outward from vertical bud to open bloom
+    const closedTilt = 0.07 + tLayer * 0.14;
+    const openTilt = 0.20 + Math.pow(tLayer, 0.86) * 1.04;
+    const tilt = lerp(closedTilt, openTilt, petalBloom);
+
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    const ty = ly * cosT - lz * sinT;
+    const tz = ly * sinT + lz * cosT + baseR;
+
+    // Rotate around Y axis by golden-angle spiral azimuth
+    const cosA = Math.cos(azimuth);
+    const sinA = Math.sin(azimuth);
+    const wx = lx * cosA + tz * sinA;
+    const wy = ty + baseY;
+    const wz = -lx * sinA + tz * cosA;
+
+    return { x: wx, y: wy, z: wz };
+  }
+
+  // Compute 3D position on the curved stem (s in [0, 1])
+  function evalStemCenter(s) {
+    return {
+      x: Math.sin(s * Math.PI * 1.12) * 24,
+      y: -16 - s * 295,
+      z: Math.cos(s * Math.PI * 0.88) * 12 - 12
+    };
+  }
+
+  // Compute 3D position on one of the two leaves (u in [-1, 1], v in [0, 1])
+  function evalLeafPoint(leafCfg, u, v, leafBloom) {
+    const anchor = evalStemCenter(leafCfg.stemS);
+    const wProfile = Math.sin(Math.pow(v, 0.72) * Math.PI);
+    const lx = u * (leafCfg.width * 0.5) * wProfile;
+    const unfold = lerp(0.18, 1.0, leafBloom);
+    const reach = v * leafCfg.length * unfold;
+
+    // Graceful arch + subtle V-fold along midrib
+    const archY = Math.sin(v * Math.PI * 0.75) * 18 * unfold - Math.pow(v, 2.0) * 34 * unfold;
+    const vFold = Math.abs(u) * 5.5 * wProfile;
+
+    const localY = archY + vFold + lerp(28 * v, 0, leafBloom);
+    const localZ = reach;
+
+    const cosA = Math.cos(leafCfg.angle);
+    const sinA = Math.sin(leafCfg.angle);
+
+    return {
+      x: anchor.x + lx * cosA + localZ * sinA,
+      y: anchor.y + localY,
+      z: anchor.z - lx * sinA + localZ * cosA
+    };
+  }
+
+  const LEAVES = [
+    { stemS: 0.34, angle: -2.18, length: 92, width: 42 },
+    { stemS: 0.58, angle: 0.62,  length: 84, width: 38 }
+  ];
+
+  // =========================================================================
+  // BUILD ALL WORD ELEMENTS (EVERY PART OF THE ROSE IS MADE OF WORDS)
+  // =========================================================================
+  const WORDS = [];
+  let langCursor = 0;
+
+  // Pick a language index cycling through all 143 with no omissions
+  function nextLangIndex() {
+    const idx = langCursor % LANGUAGES.length;
+    langCursor++;
+    return idx;
+  }
+
+  // Visual length weight so long phrases fit smoothly alongside short scripts
+  function sizeFactorForText(text) {
+    const len = Array.from(text).length;
+    return clamp(10.5 / Math.max(5.5, len), 0.56, 1.15);
+  }
+
+  // Random starting scatter point in the purple sky for Phase 1 gathering
+  function makeScatter() {
+    const theta = rand() * TAU;
+    const phi = Math.acos(2 * rand() - 1);
+    const radius = 190 + rand() * 340;
+    return {
+      sx: radius * Math.sin(phi) * Math.cos(theta),
+      sy: radius * Math.cos(phi) - 65,
+      sz: radius * Math.sin(phi) * Math.sin(theta),
+      delay: rand() * 0.36,
+      swirl: (rand() > 0.5 ? 1 : -1) * (1.2 + rand() * 2.2)
+    };
+  }
+
+  // 1) Populate 30 petals with curved rows of words
+  let heroCursor = 0;
+  for (let p = 0; p < NUM_PETALS; p++) {
+    const tLayer = p / (NUM_PETALS - 1);
+    const isHero = p === HERO_PETAL_INDEX;
+
+    // Color palette: deep dreamcore rose-magenta inside -> luminous pastel blush pink outside
+    const r = Math.round(lerp(255, 255, tLayer));
+    const g = Math.round(lerp(74, 178, tLayer));
+    const b = Math.round(lerp(148, 224, tLayer));
+
+    const rows = isHero ? 6 : (tLayer < 0.25 ? 4 : 5);
+    for (let row = 0; row < rows; row++) {
+      const v = lerp(0.20, 0.93, row / (rows - 1));
+      const wFactor = Math.sin(Math.pow(v, 0.72) * Math.PI * 0.92 + 0.08);
+      const cols = isHero
+        ? (row === 0 || row === rows - 1 ? 2 : 3)
+        : (wFactor > 0.72 ? 3 : 2);
+
+      for (let col = 0; col < cols; col++) {
+        const uSpan = isHero ? 0.66 : 0.70;
+        const u = cols === 1 ? 0 : lerp(-uSpan, uSpan, col / (cols - 1));
+
+        let langIdx;
+        if (isHero) {
+          langIdx = HERO_LANG_INDICES[heroCursor % HERO_LANG_INDICES.length];
+          heroCursor++;
+        } else {
+          langIdx = nextLangIndex();
+        }
+
+        const phrase = LANGUAGES[langIdx].text;
+        const baseSize = (isHero ? 5.6 : lerp(4.1, 5.4, tLayer)) * sizeFactorForText(phrase);
+
+        // Subtle brightness gradient brighter near petal rim
+        const rimBoost = lerp(0.84, 1.15, v);
+        WORDS.push({
+          part: "petal",
+          pIdx: p,
+          isHero,
+          u,
+          v,
+          text: phrase,
+          baseSize,
+          r: Math.min(255, Math.round(r * rimBoost)),
+          g: Math.min(255, Math.round(g * rimBoost)),
+          b: Math.min(255, Math.round(b * rimBoost)),
+          scatter: makeScatter()
+        });
+      }
+    }
+  }
+
+  // 2) Populate curved stem with mint-green words flowing down its S-curve
+  const STEM_WORDS = 36;
+  for (let i = 0; i < STEM_WORDS; i++) {
+    const s = lerp(0.02, 0.98, i / (STEM_WORDS - 1));
+    const langIdx = nextLangIndex();
+    const phrase = LANGUAGES[langIdx].text;
+    const strandAngle = i * 1.15;
+    WORDS.push({
+      part: "stem",
+      s,
+      strandAngle,
+      text: phrase,
+      baseSize: 4.5 * sizeFactorForText(phrase),
+      r: Math.round(lerp(130, 82, s)),
+      g: Math.round(lerp(255, 232, s)),
+      b: Math.round(lerp(212, 178, s)),
+      scatter: makeScatter()
+    });
+  }
+
+  // 3) Populate 2 curved leaves with mint-green words following the leaf contours
+  LEAVES.forEach((leafCfg, leafIdx) => {
+    const rows = 5;
+    for (let row = 0; row < rows; row++) {
+      const v = lerp(0.16, 0.90, row / (rows - 1));
+      const cols = (row === 0 || row === rows - 1) ? 2 : 3;
+      for (let col = 0; col < cols; col++) {
+        const u = lerp(-0.66, 0.66, col / (cols - 1));
+        const langIdx = nextLangIndex();
+        const phrase = LANGUAGES[langIdx].text;
+        WORDS.push({
+          part: "leaf",
+          leafIdx,
+          u,
+          v,
+          text: phrase,
+          baseSize: 4.3 * sizeFactorForText(phrase),
+          r: Math.round(lerp(110, 165, v)),
+          g: 252,
+          b: Math.round(lerp(195, 224, v)),
+          scatter: makeScatter()
+        });
+      }
+    }
+  });
+
+  // =========================================================================
+  // HERO PETAL CAMERA ANCHOR (PRECOMPUTED AT FULL BLOOM)
+  // =========================================================================
+  function getHeroCameraFrame() {
+    const center = evalPetalPoint(HERO_PETAL_INDEX, 0, 0.56, 1.0);
+    const pRight = evalPetalPoint(HERO_PETAL_INDEX, 0.14, 0.56, 1.0);
+    const pUp    = evalPetalPoint(HERO_PETAL_INDEX, 0, 0.70, 1.0);
+
+    // Tangent vectors on the petal surface
+    const tx = pRight.x - center.x, ty = pRight.y - center.y, tz = pRight.z - center.z;
+    const ux = pUp.x - center.x,    uy = pUp.y - center.y,    uz = pUp.z - center.z;
+
+    // Surface normal = cross(T, U)
+    let nx = ty * uz - tz * uy;
+    let ny = tz * ux - tx * uz;
+    let nz = tx * uy - ty * ux;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen; ny /= nLen; nz /= nLen;
+
+    // Ensure normal points outward from rose center (0, 0, 0)
+    const dotOut = nx * center.x + ny * (center.y - 10) + nz * center.z;
+    if (dotOut < 0) {
+      nx = -nx; ny = -ny; nz = -nz;
+    }
+
+    return {
+      target: center,
+      normal: { x: nx, y: ny, z: nz }
+    };
+  }
+  const HERO_FRAME = getHeroCameraFrame();
+
+  // =========================================================================
+  // 3D CAMERA & PERSPECTIVE PROJECTION
+  // =========================================================================
+  function buildCamera(pos, target) {
+    // Forward vector (camera -> target)
+    let fx = target.x - pos.x;
+    let fy = target.y - pos.y;
+    let fz = target.z - pos.z;
+    const fLen = Math.hypot(fx, fy, fz) || 1;
+    fx /= fLen; fy /= fLen; fz /= fLen;
+
+    // Right vector = normalize(cross(forward, worldUp(0,1,0)))
+    let rx = -fz;
+    let ry = 0;
+    let rz = fx;
+    const rLen = Math.hypot(rx, ry, rz) || 1;
+    rx /= rLen; ry /= rLen; rz /= rLen;
+
+    // True camera up = cross(right, forward)
+    const ux = ry * fz - rz * fy;
+    const uy = rz * fx - rx * fz;
+    const uz = rx * fy - ry * fx;
+
+    const focal = W * 1.24;
+
+    return { pos, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal };
+  }
+
+  function projectPoint(cam, p) {
+    const dx = p.x - cam.pos.x;
+    const dy = p.y - cam.pos.y;
+    const dz = p.z - cam.pos.z;
+
+    const cx = dx * cam.rx + dy * cam.ry + dz * cam.rz;
+    const cy = dx * cam.ux + dy * cam.uy + dz * cam.uz;
+    const cz = dx * cam.fx + dy * cam.fy + dz * cam.fz;
+
+    if (cz <= 8) return null;
+    const scale = cam.focal / cz;
+    return {
+      sx: W * 0.5 + cx * scale,
+      sy: H * 0.5 - cy * scale,
+      cz,
+      scale
+    };
+  }
+
+  // =========================================================================
+  // 28-SECOND LOOPING ANIMATION TIMELINE
+  // =========================================================================
+  const LOOP_DURATION = 28.0;
+  let paused = false;
+  let elapsed = 0;
+  let lastTime = performance.now();
+
+  stage.addEventListener("click", () => {
+    paused = !paused;
+    lastTime = performance.now();
+  });
+
+  function drawSky(t) {
+    // Deep dreamcore purple night sky gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0.0, "#090216");
+    bg.addColorStop(0.35, "#15062e");
+    bg.addColorStop(0.68, "#220a45");
+    bg.addColorStop(1.0, "#0b031a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft dreamy nebula aura behind the rose
+    const aura = ctx.createRadialGradient(W * 0.5, H * 0.42, W * 0.04, W * 0.5, H * 0.44, W * 0.72);
+    aura.addColorStop(0.0, "rgba(255, 110, 195, 0.16)");
+    aura.addColorStop(0.42, "rgba(145, 70, 235, 0.11)");
+    aura.addColorStop(1.0, "rgba(12, 4, 28, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, W, H);
+
+    // Small twinkling stars
+    for (let i = 0; i < STARS.length; i++) {
+      const s = STARS[i];
+      const twinkle = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
+      const alpha = s.baseAlpha * twinkle;
+      const sx = s.x * W;
+      const sy = s.y * H;
+      const r = s.size * (0.75 + 0.35 * twinkle);
+
+      ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+      if (s.sparkle) {
+        // Delicate 4-point star glint
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - r * 2.1);
+        ctx.quadraticCurveTo(sx, sy, sx + r * 2.1, sy);
+        ctx.quadraticCurveTo(sx, sy, sx, sy + r * 2.1);
+        ctx.quadraticCurveTo(sx, sy, sx - r * 2.1, sy);
+        ctx.quadraticCurveTo(sx, sy, sx, sy - r * 2.1);
+        ctx.fill();
+      } else {
+        ctx.fillRect(sx - r * 0.5, sy - r * 0.5, r, r);
+      }
+    }
+  }
+
+  function updateCaption(t) {
+    // Visible for first 5 seconds, then smoothly fades out
+    let opacity = 0;
+    if (t < 0.7) {
+      opacity = easeOutQuint(t / 0.7);
+    } else if (t < 4.0) {
+      opacity = 1;
+    } else if (t < 5.0) {
+      opacity = 1 - easeInOutCubic((t - 4.0) / 1.0);
+    } else {
+      opacity = 0;
+    }
+    captionEl.style.opacity = opacity.toFixed(3);
+    const driftY = (1 - opacity) * -6;
+    captionEl.style.transform = `translateY(${driftY.toFixed(1)}px)`;
+  }
+
+  function renderFrame(now) {
+    requestAnimationFrame(renderFrame);
+
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (!paused) {
+      elapsed = (elapsed + dt) % LOOP_DURATION;
+    }
+
+    const t = elapsed;
+    updateCaption(t);
+
+    // -----------------------------------------------------------------------
+    // PHASE WEIGHTS (28s total)
+    //   0.0 –  5.5s : Points of light gather into closed bud
+    //   5.5 – 12.5s : Bud blooms petal by petal
+    //  12.5 – 17.5s : Continuous camera fly-in to hero petal
+    //  17.5 – 21.5s : Hold at close-up (words big & readable)
+    //  21.5 – 26.2s : Pull back out to whole rose
+    //  26.2 – 28.0s : Softly disperse back into starlight for seamless loop
+    // -----------------------------------------------------------------------
+    const gatherGlobal = clamp(t / 5.5, 0, 1);
+    const bloomGlobal = smoothstep(5.5, 12.5, t);
+    const disperseGlobal = smoothstep(26.4, 28.0, t);
+
+    // Camera zoom factor (0 = full rose, 1 = close-up on hero petal)
+    let zoomT = 0;
+    if (t >= 12.5 && t < 17.5) {
+      zoomT = easeInOutQuint((t - 12.5) / 5.0);
+    } else if (t >= 17.5 && t < 21.5) {
+      zoomT = 1.0;
+    } else if (t >= 21.5 && t < 26.2) {
+      zoomT = 1.0 - easeInOutQuint((t - 21.5) / 4.7);
+    }
+
+    // Hero petal azimuth for seamless orbit alignment before fly-in
+    const heroOrbitAngle = Math.atan2(HERO_FRAME.normal.x, HERO_FRAME.normal.z);
+
+    // Gentle orbital camera around the full rose
+    // Arrives smoothly near the hero petal's side right as the fly-in begins
+    const orbitAngle = heroOrbitAngle - 1.45 + (t / LOOP_DURATION) * 2.2;
+    const fullDist = 665;
+    const fullCamPos = {
+      x: Math.sin(orbitAngle) * fullDist,
+      y: 65 + Math.sin(t * 0.45) * 16,
+      z: Math.cos(orbitAngle) * fullDist
+    };
+    const fullTarget = { x: 0, y: -92, z: 0 };
+
+    // Close-up camera directly facing the hero petal with a subtle dreamy float
+    const closeDist = 112;
+    const floatX = Math.sin(t * 0.9) * 2.2 * zoomT;
+    const floatY = Math.cos(t * 0.75) * 1.8 * zoomT;
+    const closeCamPos = {
+      x: HERO_FRAME.target.x + HERO_FRAME.normal.x * closeDist + floatX,
+      y: HERO_FRAME.target.y + HERO_FRAME.normal.y * closeDist + floatY + 4,
+      z: HERO_FRAME.target.z + HERO_FRAME.normal.z * closeDist
+    };
+    const closeTarget = {
+      x: HERO_FRAME.target.x,
+      y: HERO_FRAME.target.y,
+      z: HERO_FRAME.target.z
+    };
+
+    // Continuous arc-smoothed camera interpolation
+    const camPos = {
+      x: lerp(fullCamPos.x, closeCamPos.x, zoomT),
+      y: lerp(fullCamPos.y, closeCamPos.y, zoomT) + Math.sin(zoomT * Math.PI) * 28,
+      z: lerp(fullCamPos.z, closeCamPos.z, zoomT)
+    };
+    const camTarget = {
+      x: lerp(fullTarget.x, closeTarget.x, zoomT),
+      y: lerp(fullTarget.y, closeTarget.y, zoomT),
+      z: lerp(fullTarget.z, closeTarget.z, zoomT)
+    };
+
+    const cam = buildCamera(camPos, camTarget);
+
+    // -----------------------------------------------------------------------
+    // EVALUATE & PROJECT ALL 3D WORD ELEMENTS
+    // -----------------------------------------------------------------------
+    const drawList = [];
+
+    for (let i = 0; i < WORDS.length; i++) {
+      const w = WORDS[i];
+
+      // Gather progress per word (staggered inward vortex)
+      const gLocal = easeOutQuint(clamp((gatherGlobal - w.scatter.delay) / (1 - w.scatter.delay), 0, 1));
+      const assemble = gLocal * (1 - easeInOutCubic(disperseGlobal));
+
+      let p3, pNext;
+
+      if (w.part === "petal") {
+        // Staggered petal-by-petal bloom (outer petals unfurl first, cascading inward)
+        const tLayer = w.pIdx / (NUM_PETALS - 1);
+        const order = 1 - tLayer;
+        const pBloom = smoothstep(order * 0.44, order * 0.44 + 0.56, bloomGlobal);
+
+        p3 = evalPetalPoint(w.pIdx, w.u, w.v, pBloom);
+        pNext = evalPetalPoint(w.pIdx, w.u + 0.08, w.v, pBloom);
+      } else if (w.part === "stem") {
+        const c = evalStemCenter(w.s);
+        const cNext = evalStemCenter(Math.min(1, w.s + 0.025));
+        const rStem = 4.2;
+        p3 = {
+          x: c.x + Math.cos(w.strandAngle) * rStem,
+          y: c.y,
+          z: c.z + Math.sin(w.strandAngle) * rStem
+        };
+        pNext = {
+          x: cNext.x + Math.cos(w.strandAngle + 0.15) * rStem,
+          y: cNext.y,
+          z: cNext.z + Math.sin(w.strandAngle + 0.15) * rStem
+        };
+      } else {
+        const lBloom = smoothstep(0.10, 0.72, bloomGlobal);
+        const leafCfg = LEAVES[w.leafIdx];
+        p3 = evalLeafPoint(leafCfg, w.u, w.v, lBloom);
+        pNext = evalLeafPoint(leafCfg, w.u + 0.09, w.v, lBloom);
+      }
+
+      // Blend between swirling starlight scatter and assembled 3D rose
+      if (assemble < 0.999) {
+        const inv = 1 - assemble;
+        const swirlAng = inv * w.scatter.swirl;
+        const cosS = Math.cos(swirlAng);
+        const sinS = Math.sin(swirlAng);
+        const sx = w.scatter.sx * cosS - w.scatter.sz * sinS;
+        const sz = w.scatter.sx * sinS + w.scatter.sz * cosS;
+        const sy = w.scatter.sy;
+
+        p3 = {
+          x: lerp(sx, p3.x, assemble),
+          y: lerp(sy, p3.y, assemble),
+          z: lerp(sz, p3.z, assemble)
+        };
+        pNext = {
+          x: lerp(sx + 6, pNext.x, assemble),
+          y: lerp(sy, pNext.y, assemble),
+          z: lerp(sz, pNext.z, assemble)
+        };
+      }
+
+      const proj = projectPoint(cam, p3);
+      if (!proj) continue;
+
+      // Frustum cull with generous margin for long phrases
+      if (proj.sx < -220 || proj.sx > W + 220 || proj.sy < -140 || proj.sy > H + 140) {
+        continue;
+      }
+
+      const projNext = projectPoint(cam, pNext);
+      let angle = 0;
+      if (projNext) {
+        angle = Math.atan2(projNext.sy - proj.sy, projNext.sx - proj.sx);
+        // Keep text right-side up so it is always readable
+        if (angle > Math.PI * 0.5) angle -= Math.PI;
+        else if (angle < -Math.PI * 0.5) angle += Math.PI;
+      }
+
+      // Font size scales with perspective; tiny luminous sparks when dispersed
+      const sparkScale = lerp(0.32, 1.0, assemble);
+      const fontSize = w.baseSize * proj.scale * sparkScale;
+      if (fontSize < 2.2) continue;
+
+      // Depth-based atmospheric fade + close-up focus on hero petal
+      let alpha = clamp(1.12 - (proj.cz - 110) / 1150, 0.22, 1.0);
+      if (zoomT > 0.05) {
+        if (w.isHero) {
+          alpha = lerp(alpha, 1.0, zoomT);
+        } else {
+          // Softly dim non-hero petals during close-up for crisp readability
+          const dofFade = lerp(1.0, 0.16, zoomT);
+          alpha *= dofFade;
+        }
+      }
+
+      // Bright starlight shimmer while gathering
+      const lightBoost = (1 - assemble) * 0.65;
+      const rr = Math.min(255, Math.round(lerp(w.r, 255, lightBoost)));
+      const gg = Math.min(255, Math.round(lerp(w.g, 245, lightBoost)));
+      const bb = Math.min(255, Math.round(lerp(w.b, 255, lightBoost)));
+
+      drawList.push({
+        sx: proj.sx,
+        sy: proj.sy,
+        cz: proj.cz,
+        angle,
+        fontSize,
+        text: w.text,
+        r: rr,
+        g: gg,
+        b: bb,
+        alpha,
+        isHero: !!w.isHero
+      });
+    }
+
+    // Painter's algorithm: farthest first, closest on top
+    drawList.sort((a, b) => b.cz - a.cz);
+
+    // -----------------------------------------------------------------------
+    // RENDER PASS 1: DEEP PURPLE NIGHT SKY & TWINKLING STARS
+    // -----------------------------------------------------------------------
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawSky(t);
+
+    // -----------------------------------------------------------------------
+    // RENDER PASS 2: SOFT DREAMCORE BLOOM (OFFSCREEN LOW-RES GLOW LAYER)
+    // -----------------------------------------------------------------------
+    glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+    glowCtx.textAlign = "center";
+    glowCtx.textBaseline = "middle";
+
+    for (let i = 0; i < drawList.length; i++) {
+      const item = drawList[i];
+      const gx = item.sx * GLOW_SCALE;
+      const gy = item.sy * GLOW_SCALE;
+      const gSize = Math.max(2, item.fontSize * GLOW_SCALE * 1.18);
+
+      glowCtx.save();
+      glowCtx.translate(gx, gy);
+      glowCtx.rotate(item.angle);
+      glowCtx.font = `600 ${gSize.toFixed(1)}px ${FONT_STACK}`;
+      glowCtx.fillStyle = `rgba(${item.r}, ${item.g}, ${item.b}, ${(item.alpha * 0.62).toFixed(3)})`;
+      glowCtx.fillText(item.text, 0, 0);
+      glowCtx.restore();
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.globalAlpha = 0.72;
+    ctx.drawImage(glowCanvas, 0, 0, W, H);
+    ctx.globalAlpha = 0.36;
+    ctx.drawImage(glowCanvas, -2, -2, W + 4, H + 4);
+    ctx.restore();
+
+    // -----------------------------------------------------------------------
+    // RENDER PASS 3: CRISP VECTOR-SHARP WORDS ON TOP
+    // -----------------------------------------------------------------------
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (let i = 0; i < drawList.length; i++) {
+      const item = drawList[i];
+      ctx.save();
+      ctx.translate(item.sx, item.sy);
+      ctx.rotate(item.angle);
+
+      const weight = item.isHero && zoomT > 0.4 ? 600 : 500;
+      ctx.font = `${weight} ${item.fontSize.toFixed(2)}px ${FONT_STACK}`;
+
+      // Subtle crisp halo on the hero petal during close-up for effortless legibility
+      if (item.isHero && zoomT > 0.35) {
+        ctx.shadowColor = `rgba(${item.r}, ${item.g}, ${item.b}, ${(0.75 * zoomT).toFixed(2)})`;
+        ctx.shadowBlur = 10 * zoomT;
+      }
+
+      ctx.fillStyle = `rgba(${item.r}, ${item.g}, ${item.b}, ${item.alpha.toFixed(3)})`;
+      ctx.fillText(item.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
